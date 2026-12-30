@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A local, consent-based two-photo similarity demo.">
+  <meta name="description" content="A local two-photo similarity demo with a fixed synthetic gallery.">
   <title>FacePair · Local face verification</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
@@ -18,19 +18,24 @@
     <main>
       <section class="hero">
         <div class="eyebrow"><span></span> PRIVATE BY DESIGN &nbsp; · &nbsp; COMPUTER VISION DEMO</div>
-        <h1>Compare two photos.<br><em>Keep control of your data.</em></h1>
-        <p class="intro">A local, one-to-one similarity check. Provide two portraits voluntarily for the same claimed identity. FacePair compares them without searching for a person or storing an image.</p>
+        <h1>Explore face similarity.<br><em>Keep control of your data.</em></h1>
+        <p class="intro">Compare two voluntary portraits locally, or explore a small fixed gallery of AI-generated fictional identities. Neither mode identifies a real person from a database or makes identity decisions.</p>
         <div class="feature-row">
-          <span>01 &nbsp; Local processing</span><span>02 &nbsp; No image history</span><span>03 &nbsp; Explicit consent</span>
+          <span>01 &nbsp; Local processing</span><span>02 &nbsp; No uploaded-photo history</span><span>03 &nbsp; Explicit consent</span>
         </div>
       </section>
+      <div class="mode-selector" role="group" aria-label="Demo mode">
+        <button type="button" id="mode-pair" aria-pressed="true"><b>Two-photo verification</b><span>1:1 · Voluntary portraits</span></button>
+        <button type="button" id="mode-gallery" aria-pressed="false"><b>Fictional gallery</b><span>1:N · Fixed synthetic database</span></button>
+      </div>
+      <div id="pair-mode">
       <section class="workspace" aria-labelledby="workspace-title">
         <div class="section-heading"><div><span class="step">STEP 01 / 02</span><h2 id="workspace-title">Select your portraits</h2></div><button id="reset" type="button" class="quiet">Reset all</button></div>
         <div class="upload-grid">
           <article class="upload-card">
             <div class="card-heading"><span class="number">A</span><div><h3>Reference photo</h3><p>A clear, single-person portrait</p></div></div>
             <label class="drop-zone" id="drop-reference" for="reference" tabindex="0">
-              <span class="placeholder"><span class="camera-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="1.5"/></svg></span><strong>Choose reference</strong><span>or drag and drop here</span><small>JPG or PNG · Up to 6 MiB</small></span>
+              <span class="placeholder"><span class="camera-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="1.5"/></svg></span><strong>Choose reference</strong><span>or drag and drop here</span><small>Opaque JPG or PNG · Up to 6 MiB</small></span>
               <img class="preview" id="preview-reference" alt="Reference portrait preview" hidden>
             </label>
             <input id="reference" type="file" accept="image/jpeg,image/png" class="file-input" aria-describedby="reference-info">
@@ -39,7 +44,7 @@
           <article class="upload-card">
             <div class="card-heading"><span class="number">B</span><div><h3>Comparison photo</h3><p>A second portrait of the claimed person</p></div></div>
             <label class="drop-zone" id="drop-comparison" for="comparison" tabindex="0">
-              <span class="placeholder"><span class="camera-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="1.5"/></svg></span><strong>Choose comparison</strong><span>or drag and drop here</span><small>JPG or PNG · Up to 6 MiB</small></span>
+              <span class="placeholder"><span class="camera-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="13" r="4" stroke="currentColor" stroke-width="1.5"/></svg></span><strong>Choose comparison</strong><span>or drag and drop here</span><small>Opaque JPG or PNG · Up to 6 MiB</small></span>
               <img class="preview" id="preview-comparison" alt="Comparison portrait preview" hidden>
             </label>
             <input id="comparison" type="file" accept="image/jpeg,image/png" class="file-input" aria-describedby="comparison-info">
@@ -58,9 +63,34 @@
           <div class="empty-state"><div class="scanner" aria-hidden="true">◎</div><div><h3>Ready when you are</h3><p>Select both images and confirm consent to run a local comparison.</p></div></div>
         </div>
       </section>
+      </div>
+      <div id="gallery-mode" hidden>
+        <section class="workspace" aria-labelledby="gallery-title">
+          <div class="section-heading"><div><span class="step">FICTIONAL DEMO / 01</span><h2 id="gallery-title">Search a fixed synthetic gallery</h2></div><button id="gallery-reset" type="button" class="quiet">Reset</button></div>
+          <p class="gallery-note">This mode uses only the selected, predownloaded fictional examples. No arbitrary photo upload, real-person lookup, custom gallery or identity registration is allowed.</p>
+          <div id="gallery-setup" class="gallery-setup" role="status">Checking local fictional gallery…</div>
+          <div class="gallery-grid">
+            <div class="gallery-controls">
+              <span class="step" id="gallery-count">0 ENROLLED FICTIONAL IDs</span>
+              <label for="gallery-query">Choose a query example</label>
+              <select id="gallery-query" disabled><option value="">Select a fictional sample</option></select>
+              <p class="gallery-note">Separate pose variants and one held-out fictional identity illustrate a match-like, unsure or unknown response.</p>
+              <label for="gallery-consent" class="gallery-consent"><input type="checkbox" id="gallery-consent"><span>I understand these are fixed fictional examples, not real identity or security decisions.</span></label>
+              <button type="button" id="gallery-lookup" class="primary" disabled>Search fictional gallery <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="gallery-preview"><img id="gallery-image" alt="Selected fictional query crop" hidden><span id="gallery-image-placeholder">Choose a fictional example to preview its crop</span></div>
+          </div>
+          <div id="gallery-feedback" class="feedback" role="alert" hidden></div>
+          <p class="gallery-attribution">Source: <a href="https://huggingface.co/datasets/willalexm/synthetic-identity-faces" target="_blank" rel="noopener noreferrer">willalexm / synthetic-identity-faces</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · AI-generated crops; machine labels may be wrong. Local sample only.</p>
+        </section>
+        <section class="workspace result-section" aria-labelledby="gallery-result-title">
+          <div class="section-heading"><div><span class="step">FICTIONAL DEMO / 02</span><h2 id="gallery-result-title">Gallery similarity result</h2></div></div>
+          <div id="gallery-result" aria-live="polite"><div class="empty-state"><div class="scanner" aria-hidden="true">◎</div><div><h3>Choose a fictional example</h3><p>Only an accepted synthetic candidate reveals its fictional ID.</p></div></div></div>
+        </section>
+      </div>
       <section class="limits" aria-label="Important limitations">
         <div class="limit-main"><span class="eyebrow">A NOTE ON RESPONSIBLE USE</span><h2>Similarity is not identity.</h2><p>Lighting, pose, image quality, demographic variation and model errors can change results. False matches and false differences occur. This still-image demo cannot detect spoofing and is not appropriate for authentication, access control, or consequential decisions.</p></div>
-        <div class="limit-facts"><h3>How this demo works</h3><p><b>YuNet + SFace</b><br>Local detection, alignment and embeddings; no identification database.</p><p><b>Cosine similarity</b><br>A model score, not a percentage or identity probability.</p><p><b>No default retention</b><br>Inputs and embeddings remain in process memory while needed. Reset clears app previews; memory is not guaranteed to be forensically erased.</p></div>
+        <div class="limit-facts"><h3>How this demo works</h3><p><b>YuNet + SFace</b><br>Local detection, alignment and embeddings. Gallery mode has a fixed, downloaded fictional index only.</p><p><b>Cosine similarity</b><br>A model score, not a percentage or identity probability.</p><p><b>No default retention</b><br>Uploaded photos and their embeddings remain in process memory while needed; the optional synthetic gallery crops and index remain local on disk. Reset clears app previews; memory is not guaranteed to be forensically erased.</p></div>
       </section>
     </main>
     <footer><span>FacePair · Local-only demonstration</span><span>YuNet 2023mar · SFace 2021dec</span></footer>

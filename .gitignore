@@ -7,3 +7,10 @@ models/*.onnx
 node_modules/
 .DS_Store
 tests/fixtures/
+
+# Never commit local configuration, partial model downloads or outputs.
+.env
+.env.*
+models/*.download
+gallery-data/
+.gallery-stage-*/

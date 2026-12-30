@@ -5,7 +5,6 @@ import binascii
 import hashlib
 import io
 import math
-import os
 import threading
 import warnings
 from pathlib import Path
@@ -27,6 +26,7 @@ MODEL_HASHES = {
 # An illustrative deadband avoids implying precision around that threshold.
 NO_MATCH_MAX = 0.313
 MATCH_MIN = 0.413
+SCORE_DECIMALS = 5
 
 class InputError(Exception):
     def __init__(self, code: str, message: str):
@@ -55,6 +55,11 @@ def decode_image(value: object, label: str) -> np.ndarray:
                     raise InputError("invalid_dimensions", f"{label}: use 64–4096 px on each side and at most 12 MP.")
                 image.verify()
             with Image.open(io.BytesIO(raw)) as image:
+                # A transparent PNG can store a completely different invisible RGB portrait.
+                # Do not compare pixels the user cannot see in the browser preview.
+                if "A" in image.getbands() or "transparency" in image.info:
+                    if image.convert("RGBA").getchannel("A").getextrema() != (255, 255):
+                        raise InputError("transparent_image", f"{label}: use an opaque photo; transparent pixels cannot be compared.")
                 image = ImageOps.exif_transpose(image).convert("RGB")
                 rgb = np.asarray(image)
                 return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
@@ -65,9 +70,14 @@ def decode_image(value: object, label: str) -> np.ndarray:
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, cv2.error):
         raise InputError("invalid_image", f"{label}: cannot decode this photo; try another JPEG or PNG.") from None
 
-def classify_score(score: float) -> str:
+def decision_score(score: float) -> float:
+    """Quantize once so the displayed score and reported decision agree."""
     if not math.isfinite(score) or not -1.0001 <= score <= 1.0001:
         raise RuntimeError("Non-finite or invalid model output.")
+    return round(max(-1.0, min(1.0, score)), SCORE_DECIMALS)
+
+def classify_score(score: float) -> str:
+    score = decision_score(score)
     if score >= MATCH_MIN:
         return "match"
     if score <= NO_MATCH_MAX:
@@ -118,10 +128,21 @@ class FaceEngine:
             raise RuntimeError("Invalid embedding.")
         return feature
 
+    def embed(self, image: np.ndarray, label: str) -> np.ndarray:
+        """Compute a normalized local embedding; never persist a query embedding."""
+        with self.lock:
+            feature = self._feature(image, label).reshape(-1).astype(np.float64)
+        if feature.shape != (128,) or not np.isfinite(feature).all():
+            raise RuntimeError("Unexpected embedding dimensions.")
+        norm = np.linalg.norm(feature)
+        if not math.isfinite(float(norm)) or norm <= 0:
+            raise RuntimeError("Invalid embedding norm.")
+        return feature / norm
+
     def compare(self, first: np.ndarray, second: np.ndarray) -> tuple[float, str]:
         with self.lock:
             feature_a = self._feature(first, "Reference photo")
             feature_b = self._feature(second, "Comparison photo")
             score = float(self.recognizer.match(feature_a, feature_b, cv2.FaceRecognizerSF_FR_COSINE))
-            outcome = classify_score(score)
-            return max(-1.0, min(1.0, score)), outcome
+            score = decision_score(score)
+            return score, classify_score(score)

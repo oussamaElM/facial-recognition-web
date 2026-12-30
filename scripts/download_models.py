@@ -1,6 +1,7 @@
 """Explicit opt-in download of fixed, checksum-verified official model weights."""
 import hashlib
 import os
+import tempfile
 from pathlib import Path
 import urllib.request
 
@@ -20,20 +21,25 @@ def main():
         if destination.is_file() and checksum(destination) == expected:
             print(f"Verified existing {filename}")
             continue
-        tmp = destination.with_suffix(".download")
+        # A unique file per downloader prevents concurrent setup processes
+        # from truncating/unlinking each other's partial files.
+        tmp = None
         try:
             size = 0
-            with urllib.request.urlopen(f"{BASE}/{folder}/{filename}", timeout=60) as response, tmp.open("wb") as out:
-                while chunk := response.read(1024*1024):
-                    size += len(chunk)
-                    if size > max_bytes:
-                        raise RuntimeError("Unexpected model size")
-                    out.write(chunk)
+            with tempfile.NamedTemporaryFile(mode="wb", prefix=filename+".", suffix=".download", dir=ROOT, delete=False) as out:
+                tmp = Path(out.name)
+                with urllib.request.urlopen(f"{BASE}/{folder}/{filename}", timeout=60) as response:
+                    while chunk := response.read(1024*1024):
+                        size += len(chunk)
+                        if size > max_bytes:
+                            raise RuntimeError("Unexpected model size")
+                        out.write(chunk)
             if checksum(tmp) != expected:
                 raise RuntimeError(f"SHA-256 mismatch for {filename}; not installed")
             os.replace(tmp, destination)
             print(f"Installed checksum-verified {filename}")
         finally:
-            tmp.unlink(missing_ok=True)
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
 if __name__ == "__main__":
     main()

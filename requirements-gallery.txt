@@ -1,0 +1,3 @@
+-r requirements.txt
+# Download-only dependency. Gallery inference works offline without PyArrow.
+pyarrow>=18,<26

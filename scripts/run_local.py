@@ -18,18 +18,30 @@ def main():
     env = os.environ.copy()
     env.update(PORT=frontend_port,BACKEND_PORT=backend_port)
     procs=[]
-    def quit_children(*_):
+    stopping = False
+    def quit_children():
         for proc in procs:
             if proc.poll() is None: proc.terminate()
-    signal.signal(signal.SIGTERM,quit_children)
+    def stop(*_):
+        nonlocal stopping
+        stopping = True
+        quit_children()
+    signal.signal(signal.SIGTERM,stop)
     try:
         procs.append(subprocess.Popen([sys.executable,"-m","uvicorn","backend.app:app","--host","127.0.0.1","--port",backend_port,"--no-access-log"], cwd=ROOT,env=env))
         procs.append(subprocess.Popen(["node","server.mjs"],cwd=ROOT/"frontend",env=env))
         while all(proc.poll() is None for proc in procs): time.sleep(0.25)
-    except KeyboardInterrupt: pass
+        # An unexpected child exit (even exit 0) means both services are no
+        # longer available. Propagate failure for users and automation.
+        if not stopping:
+            codes = [proc.poll() for proc in procs if proc.poll() is not None]
+            return next((code if code > 0 else 1 for code in codes if code), 1)
+        return 0
+    except KeyboardInterrupt:
+        return 0
     finally:
         quit_children()
         for proc in procs:
             try: proc.wait(timeout=5)
             except subprocess.TimeoutExpired: proc.kill();proc.wait()
-if __name__ == "__main__": main()
+if __name__ == "__main__": raise SystemExit(main())
